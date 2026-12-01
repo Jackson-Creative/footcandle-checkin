@@ -14,7 +14,8 @@ which shares the same Supabase project.
 - **One static file: `index.html`** (~780 lines of HTML + CSS + vanilla JS). No build,
   no framework, no package.json, no tests.
 - Supabase JS loaded from a CDN at runtime (`loadScript`).
-- Hosted on **Vercel** as a static site (`vercel.json`: no build command, output `.`).
+- Hosted on **Vercel** as a plain static site (no `vercel.json` needed; the old one used retired
+  settings and made every deploy fail from Oct 2026).
   Vercel deploys from GitHub `main`.
 
 ## How it works

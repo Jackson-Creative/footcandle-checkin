@@ -7,7 +7,6 @@ live across devices through Supabase, and shares its member data with the
 ## Files
 
 - `index.html` — the entire app (HTML, CSS and JavaScript in one file)
-- `vercel.json` — static-site config for Vercel
 - `VERCEL-DEPLOY.md` — first-time Vercel setup walkthrough
 - `CLAUDE.md` — technical notes for Claude Code sessions
 
