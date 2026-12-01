@@ -200,6 +200,7 @@ body { background:var(--bg); color:var(--text);
       <button class="btn btn-secondary btn-icon" id="btn-history" onclick="toggleHistory()" title="Attendance history">📊</button>
       <button class="btn btn-secondary btn-icon" onclick="showImportModal()" title="Load / refresh members">👥</button>
       <button class="btn btn-secondary btn-icon" onclick="showExportModal()" title="Export this event">📤</button>
+      <button class="btn btn-secondary btn-icon hidden" id="btn-signout" onclick="signOut()" title="Sign out of this iPad">🔒</button>
     </div>
   </div>
   <div class="event-bar" id="event-bar">
@@ -238,6 +239,23 @@ body { background:var(--bg); color:var(--text);
 <div class="toast" id="toast"></div>
 
 <!-- New event modal -->
+<!-- Sign-in (live mode): member data is private, so each iPad signs in once
+     with the shared check-in account; it stays signed in after that. -->
+<div class="modal-overlay hidden" id="signin-modal">
+  <form class="modal" onsubmit="event.preventDefault(); submitSignIn()">
+    <div class="modal-title">Sign in to check in members</div>
+    <div class="modal-desc">Use the Footcandle check-in account. This iPad will stay signed in.</div>
+    <label class="field-label">Email</label>
+    <input type="email" class="text-input" id="signin-email" autocomplete="username" autocapitalize="off" required>
+    <label class="field-label">Password</label>
+    <input type="password" class="text-input" id="signin-password" autocomplete="current-password" required>
+    <div id="signin-error" class="modal-desc hidden" style="color:var(--danger);margin:12px 0 0"></div>
+    <div class="modal-actions">
+      <button type="submit" class="btn btn-primary" id="signin-btn">Sign In</button>
+    </div>
+  </form>
+</div>
+
 <div class="modal-overlay hidden" id="event-modal">
   <div class="modal">
     <div class="modal-title">New Screening / Event</div>
@@ -497,10 +515,39 @@ async function buildStore(){
     try{
       await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
       const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      sbClient=client;
+      await ensureSignedIn(client);
       return new SupabaseStore(client);
     }catch(e){ console.warn('Supabase unavailable, falling back to local:',e); }
   }
   return new LocalStore();
+}
+
+/* Member data is only readable by signed-in staff (Supabase row-level
+   security), so live mode waits here until this iPad has a session.
+   supabase-js keeps the session in localStorage and refreshes it. */
+let sbClient=null, signInResolve=null;
+async function ensureSignedIn(client){
+  const {data:{session}}=await client.auth.getSession();
+  if(session) return;
+  openModal('signin-modal');
+  setTimeout(()=>document.getElementById('signin-email').focus(),50);
+  await new Promise(res=>{ signInResolve=res; });
+  closeModal('signin-modal');
+}
+async function submitSignIn(){
+  const err=document.getElementById('signin-error'), btn=document.getElementById('signin-btn');
+  err.classList.add('hidden'); btn.disabled=true; btn.textContent='Signing in…';
+  const {error}=await sbClient.auth.signInWithPassword({
+    email:document.getElementById('signin-email').value.trim(),
+    password:document.getElementById('signin-password').value });
+  btn.disabled=false; btn.textContent='Sign In';
+  if(error){ err.textContent='That email and password didn’t work. Please try again.'; err.classList.remove('hidden'); return; }
+  if(signInResolve) signInResolve();
+}
+async function signOut(){
+  if(!confirm('Sign this iPad out of check-in?')) return;
+  await sbClient.auth.signOut(); location.reload();
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -767,7 +814,10 @@ async function init(){
   await store.init();
   store.onChange(onStoreChange);
   const chip=document.getElementById('mode-chip');
-  if(store.mode()==='live'){ chip.textContent='● Live'; chip.className='mode-chip mode-live'; }
+  if(store.mode()==='live'){ chip.textContent='● Live'; chip.className='mode-chip mode-live';
+    document.getElementById('btn-signout').classList.remove('hidden');
+    // Signed in, but the account isn't on the staff list → nothing is readable.
+    if(!store.members.length) showToast('No members visible — this sign-in isn’t set up for check-in.'); }
   else { chip.textContent='Local'; chip.className='mode-chip mode-local'; }
   refreshEventDropdown(); renderList(); updateStats(); buildAZSidebar();
   const dz=document.getElementById('drop-zone');

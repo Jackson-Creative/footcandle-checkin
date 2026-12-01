@@ -28,6 +28,10 @@ which shares the same Supabase project.
   Both expose the same `store` interface (`members`, `events`, `checkins`,
   `upsertMembers`, `addEvent`, `setActiveEvent`, `setCheckin`).
 - The active event is remembered per device in `localStorage` (`ffs_active_event`).
+- **Sign-in required (live mode).** Member data is private (Supabase row-level security,
+  `supabase/security-rls.sql` in the members-portal repo), so each iPad signs in once with a staff
+  account listed in `app_staff` (role `door`, or `admin` for CSV import). `ensureSignedIn()` gates
+  `buildStore()`; supabase-js keeps the session in localStorage. 🔒 in the header signs out.
 - **Members** come from Eventive: a server-side Eventive sync (a Supabase Edge
   Function, `eventive-sync`, which is **not in this repo**) and/or a CSV export
   imported via the 👥 button. `membersFromEventiveCsv()` mirrors the sync's mapping.
